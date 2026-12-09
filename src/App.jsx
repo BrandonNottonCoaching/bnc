@@ -79,12 +79,31 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // load roster when a trainer has no client selected
+  // load roster when a trainer has no client selected.
+  // Retries a few times if it comes back empty, so a slow/half-ready login
+  // doesn't flash "no clients" before the session is actually authenticated.
   useEffect(() => {
-    if (currentUser?.role === "trainer" && !viewingClientId) {
-      listClients().then(setClientList).catch(console.error);
-      refreshUnread();
-    }
+    if (currentUser?.role !== "trainer" || viewingClientId) return;
+    let cancelled = false;
+    const delays = [0, 600, 1500, 3000];
+    (async () => {
+      for (let i = 0; i < delays.length; i++) {
+        if (delays[i]) await new Promise((r) => setTimeout(r, delays[i]));
+        if (cancelled) return;
+        try {
+          const list = await listClients();
+          if (cancelled) return;
+          if ((list && list.length) || i === delays.length - 1) {
+            setClientList(list || []);
+            if (list && list.length) return;
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    })();
+    refreshUnread();
+    return () => { cancelled = true; };
   }, [currentUser, viewingClientId]);
 
   async function refreshUnread() {
