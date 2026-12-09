@@ -77,18 +77,46 @@ export async function deleteClientAccount(clientId) {
   if (error) throw error;
 }
 
-/* ============== Exercise demo videos ============== */
+/* ============== Exercise demo videos (Bunny Stream) ============== */
 
-export async function uploadExerciseVideo(file) {
-  const ext = (file.name && file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
-  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from("exercise-videos").upload(path, file, {
-    contentType: file.type || "video/mp4",
-    upsert: false,
+import * as tus from "tus-js-client";
+
+// Ask our secure function to create the Bunny video + signed upload credentials.
+async function prepareBunnyUpload(title) {
+  const { data, error } = await supabase.functions.invoke("bunny-upload-auth", {
+    body: { title: title || "Exercise demo" },
   });
   if (error) throw error;
-  const url = supabase.storage.from("exercise-videos").getPublicUrl(path).data.publicUrl;
-  return { path, url };
+  if (!data || !data.videoId) throw new Error(data?.error || "Upload prep failed");
+  return data;
+}
+
+// Upload the file straight to Bunny (direct, resumable), returns the embed URL to store.
+export function uploadExerciseVideo(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    prepareBunnyUpload(file.name)
+      .then((auth) => {
+        const upload = new tus.Upload(file, {
+          endpoint: "https://video.bunnycdn.com/tusupload",
+          retryDelays: [0, 3000, 5000, 10000, 20000],
+          headers: {
+            AuthorizationSignature: auth.signature,
+            AuthorizationExpire: String(auth.expiration),
+            VideoId: auth.videoId,
+            LibraryId: String(auth.libraryId),
+          },
+          metadata: {
+            filetype: file.type || "video/mp4",
+            title: file.name || "Exercise demo",
+          },
+          onError: (err) => reject(err),
+          onProgress: (sent, total) => { if (onProgress && total) onProgress(Math.round((sent / total) * 100)); },
+          onSuccess: () => resolve({ url: auth.embedUrl }),
+        });
+        upload.start();
+      })
+      .catch(reject);
+  });
 }
 
 /* ============== Program ============== */

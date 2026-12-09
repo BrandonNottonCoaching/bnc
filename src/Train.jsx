@@ -522,19 +522,32 @@ function LogSession({ session, workouts, clientId, logDate, onBack, onSave, view
 }
 
 function VideoModal({ url, onClose }) {
+  const isEmbed = typeof url === "string" && url.includes("mediadelivery.net");
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <button onClick={onClose} style={{ position: "absolute", top: "calc(14px + env(safe-area-inset-top))", right: 16, background: "rgba(255,255,255,0.15)", border: "none", borderRadius: 999, padding: 8 }}>
+      <button onClick={onClose} style={{ position: "absolute", top: "calc(14px + env(safe-area-inset-top))", right: 16, background: "rgba(255,255,255,0.15)", border: "none", borderRadius: 999, padding: 8, zIndex: 2 }}>
         <X size={20} color="#fff" />
       </button>
-      <video
-        src={url}
-        controls
-        autoPlay
-        playsInline
-        onClick={(e) => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 440, maxHeight: "80vh", borderRadius: 12, background: "#000" }}
-      />
+      {isEmbed ? (
+        <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 440, aspectRatio: "9 / 16", maxHeight: "82vh", borderRadius: 12, overflow: "hidden", background: "#000" }}>
+          <iframe
+            src={`${url}?autoplay=true&preload=true`}
+            loading="lazy"
+            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            style={{ width: "100%", height: "100%", border: "none" }}
+          />
+        </div>
+      ) : (
+        <video
+          src={url}
+          controls
+          autoPlay
+          playsInline
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: "100%", maxWidth: 440, maxHeight: "80vh", borderRadius: 12, background: "#000" }}
+        />
+      )}
     </div>
   );
 }
@@ -659,12 +672,12 @@ function ProgramEditor({ program, onCancel, onSave, showToast }) {
     const key = si + "-" + ei;
     setUploadingKey(key);
     try {
-      const { url, path } = await uploadExerciseVideo(file);
+      const { url } = await uploadExerciseVideo(file);
       setSessions((prev) => {
         const next = [...prev];
         const s = { ...next[si] };
         const exs = [...s.exercises];
-        exs[ei] = { ...exs[ei], video: url, videoPath: path };
+        exs[ei] = { ...exs[ei], video: url };
         s.exercises = exs;
         next[si] = s;
         return next;
