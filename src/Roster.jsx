@@ -218,7 +218,7 @@ function DeleteSheet({ client, onClose, onConfirm }) {
             Last check. Tap below to permanently delete <strong>{client.name}</strong>'s account. There's no way to get it back.
           </p>
           <button onClick={onConfirm} style={{ width: "100%", background: C.danger, color: "#fff", border: "none", borderRadius: 12, padding: "14px", fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
-            Delete {client.name}'s account permanently
+            Delete permanently
           </button>
           <GhostButton onClick={onClose}>Cancel</GhostButton>
         </>
