@@ -79,7 +79,7 @@ export async function deleteClientAccount(clientId) {
 
 /* ============== Exercise demo videos (Bunny Stream) ============== */
 
-import * as tus from "tus-js-client";
+import { Upload } from "tus-js-client";
 
 // Ask our secure function to create the Bunny video + signed upload credentials.
 async function prepareBunnyUpload(title) {
@@ -126,7 +126,7 @@ export function uploadExerciseVideo(file, onProgress) {
   return new Promise((resolve, reject) => {
     prepareBunnyUpload(file.name)
       .then((auth) => {
-        const upload = new tus.Upload(file, {
+        const upload = new Upload(file, {
           endpoint: "https://video.bunnycdn.com/tusupload",
           retryDelays: [0, 3000, 5000, 10000, 20000],
           headers: {
@@ -139,7 +139,11 @@ export function uploadExerciseVideo(file, onProgress) {
             filetype: file.type || "video/mp4",
             title: file.name || "Exercise demo",
           },
-          onError: (err) => reject(err),
+          onError: (err) => {
+            let status = "";
+            try { status = err && err.originalResponse ? err.originalResponse.getStatus() : ""; } catch (e) {}
+            reject(new Error("Bunny upload failed" + (status ? " (HTTP " + status + ")" : "") + ": " + (err && err.message ? err.message : String(err))));
+          },
           onProgress: (sent, total) => { if (onProgress && total) onProgress(Math.round((sent / total) * 100)); },
           onSuccess: () => resolve({ url: auth.embedUrl }),
         });

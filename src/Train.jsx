@@ -785,6 +785,7 @@ function ProgramEditor({ program, onCancel, onSave, showToast }) {
       setPickerFor(null);
     } catch (err) {
       console.error(err);
+      try { alert((err && err.message) ? err.message : ("Couldn't upload video: " + String(err))); } catch (e) {}
       showToast && showToast("Couldn't upload video");
     } finally {
       setUploading(false);
