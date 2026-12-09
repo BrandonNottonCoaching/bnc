@@ -121,18 +121,12 @@ export async function removeExerciseVideo(item) {
   if (error) throw error;
 }
 
-function logUpload(msg) {
-  try { supabase.from("upload_debug").insert({ msg: String(msg).slice(0, 500) }).then(() => {}, () => {}); } catch (e) {}
-}
-
 // Upload the file straight to Bunny (direct, resumable), returns the embed URL to store.
+// chunkSize keeps each request small, which is what makes large uploads reliable on iOS Safari.
 export function uploadExerciseVideo(file, onProgress) {
   return new Promise((resolve, reject) => {
-    logUpload("START name=" + (file.name || "?") + " type=" + (file.type || "?") + " size=" + (file.size || 0));
     prepareBunnyUpload(file.name)
       .then((auth) => {
-        logUpload("AUTH ok videoId=" + auth.videoId);
-        let lastPct = -1;
         const upload = new Upload(file, {
           endpoint: "https://video.bunnycdn.com/tusupload",
           retryDelays: [0, 3000, 5000, 10000, 20000],
@@ -147,33 +141,17 @@ export function uploadExerciseVideo(file, onProgress) {
             filetype: file.type || "video/mp4",
             title: file.name || "Exercise demo",
           },
-          onShouldRetry: (err, attempt) => {
-            let status = "";
-            try { status = err && err.originalResponse ? err.originalResponse.getStatus() : ""; } catch (e) {}
-            logUpload("RETRY attempt=" + attempt + " status=" + status + " msg=" + (err && err.message ? err.message : String(err)));
-            return attempt < 5;
-          },
           onError: (err) => {
             let status = "";
-            let body = "";
             try { status = err && err.originalResponse ? err.originalResponse.getStatus() : ""; } catch (e) {}
-            try { body = err && err.originalResponse ? String(err.originalResponse.getBody()).slice(0, 300) : ""; } catch (e) {}
-            const detail = "ERROR status=" + status + " | msg=" + (err && err.message ? err.message : String(err)) + " | body=" + body;
-            logUpload(detail);
             reject(new Error("Bunny upload failed" + (status ? " (HTTP " + status + ")" : "") + ": " + (err && err.message ? err.message : String(err))));
           },
-          onProgress: (sent, total) => {
-            if (total) {
-              const pct = Math.round((sent / total) * 100);
-              if (onProgress) onProgress(pct);
-              if (pct !== lastPct && (pct % 20 === 0 || pct >= 95)) { lastPct = pct; logUpload("PROGRESS " + pct + "% (" + sent + "/" + total + ")"); }
-            }
-          },
-          onSuccess: () => { logUpload("SUCCESS videoId=" + auth.videoId); resolve({ url: auth.embedUrl }); },
+          onProgress: (sent, total) => { if (onProgress && total) onProgress(Math.round((sent / total) * 100)); },
+          onSuccess: () => resolve({ url: auth.embedUrl }),
         });
         upload.start();
       })
-      .catch((e) => { logUpload("PREPARE_FAIL " + (e && e.message ? e.message : String(e))); reject(e); });
+      .catch(reject);
   });
 }
 
