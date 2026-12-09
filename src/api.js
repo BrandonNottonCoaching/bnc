@@ -111,6 +111,16 @@ export async function deleteExerciseVideoFromLibrary(id) {
   if (error) throw error;
 }
 
+// Delete a library video everywhere: from Bunny storage and from the library table.
+export async function removeExerciseVideo(item) {
+  const guid = (item.video_url || "").split("/").pop();
+  if (guid) {
+    try { await supabase.functions.invoke("bunny-delete-video", { body: { videoId: guid } }); } catch (e) { console.error(e); }
+  }
+  const { error } = await supabase.from("exercise_video_library").delete().eq("id", item.id);
+  if (error) throw error;
+}
+
 // Upload the file straight to Bunny (direct, resumable), returns the embed URL to store.
 export function uploadExerciseVideo(file, onProgress) {
   return new Promise((resolve, reject) => {

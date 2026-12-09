@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Dumbbell, Clock, ChevronRight, ChevronDown, ArrowLeft, Pencil, Trash2, X, Plus, Check, Save as SaveIcon, Trophy, TrendingUp, HeartPulse, Play, Film, Video, Search } from "lucide-react";
 import { C, todayKey, fmtNice, fmtShort, uid, computeStrengthStats } from "./helpers";
 import { Card, SectionLabel, PrimaryButton, GhostButton, EmptyState, Sheet } from "./ui";
-import { getProgram, saveProgram, listWorkouts, saveWorkout, getActivityDay, saveActivityDay, uploadExerciseVideo, listExerciseVideos, addExerciseVideoToLibrary } from "./api";
+import { getProgram, saveProgram, listWorkouts, saveWorkout, getActivityDay, saveActivityDay, uploadExerciseVideo, listExerciseVideos, addExerciseVideoToLibrary, removeExerciseVideo } from "./api";
 
 export default function Train({ clientId, viewerRole, viewerName, viewingClientName, showToast, onFullscreenChange, logDate }) {
   const [loading, setLoading] = useState(true);
@@ -552,8 +552,9 @@ function VideoModal({ url, onClose }) {
   );
 }
 
-function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClose, onPick, onRemove, onUpload }) {
+function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClose, onPick, onRemove, onUpload, onDelete }) {
   const [q, setQ] = useState("");
+  const [confirmId, setConfirmId] = useState(null);
   const query = q.trim().toLowerCase();
   const name = (exerciseName || "").trim().toLowerCase();
   const suggested = !query && name
@@ -564,14 +565,27 @@ function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClos
 
   function Row({ v }) {
     const isCurrent = v.video_url === currentUrl;
+    const confirming = confirmId === v.id;
     return (
-      <button onClick={() => onPick(v.video_url)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: isCurrent ? C.pineTint : C.stone, border: isCurrent ? `1px solid ${C.pine}` : "none", borderRadius: 10, padding: "11px 13px", textAlign: "left", width: "100%" }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <Film size={14} color={C.pine} style={{ flexShrink: 0 }} />
-          <span style={{ fontWeight: 600, color: C.ink, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
-        </span>
-        {isCurrent && <Check size={16} color={C.pine} style={{ flexShrink: 0 }} />}
-      </button>
+      <div style={{ display: "flex", alignItems: "center", background: isCurrent ? C.pineTint : C.stone, border: isCurrent ? `1px solid ${C.pine}` : "none", borderRadius: 10, overflow: "hidden" }}>
+        <button onClick={() => onPick(v.video_url)} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", padding: "11px 13px", textAlign: "left", minWidth: 0 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <Film size={14} color={C.pine} style={{ flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, color: C.ink, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
+          </span>
+          {isCurrent && <Check size={16} color={C.pine} style={{ flexShrink: 0 }} />}
+        </button>
+        {confirming ? (
+          <div style={{ display: "flex", gap: 4, paddingRight: 8, flexShrink: 0 }}>
+            <button onClick={() => { setConfirmId(null); onDelete(v); }} style={{ background: C.danger, color: "#fff", border: "none", borderRadius: 7, padding: "6px 9px", fontSize: 11.5, fontWeight: 700 }}>Delete</button>
+            <button onClick={() => setConfirmId(null)} style={{ background: "#fff", color: C.graphite, border: `1px solid ${C.line}`, borderRadius: 7, padding: "6px 9px", fontSize: 11.5, fontWeight: 700 }}>Cancel</button>
+          </div>
+        ) : (
+          <button onClick={() => setConfirmId(v.id)} style={{ background: "transparent", border: "none", padding: "11px 12px", flexShrink: 0 }}>
+            <Trash2 size={15} color={C.danger} />
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -777,6 +791,30 @@ function ProgramEditor({ program, onCancel, onSave, showToast }) {
     }
   }
 
+  async function deleteLibraryItem(item) {
+    try {
+      await removeExerciseVideo(item);
+      setLibrary((prev) => prev.filter((v) => v.id !== item.id));
+      // Also strip it from any exercise in the program that was using it.
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          exercises: s.exercises.map((ex) => {
+            if (ex.video === item.video_url) {
+              const { video, videoPath, ...rest } = ex;
+              return rest;
+            }
+            return ex;
+          }),
+        }))
+      );
+      showToast && showToast("Video deleted");
+    } catch (e) {
+      console.error(e);
+      showToast && showToast("Couldn't delete video");
+    }
+  }
+
   function updateExercise(si, ei, field, value) {
     setSessions((prev) => {
       const next = [...prev];
@@ -959,6 +997,7 @@ function ProgramEditor({ program, onCancel, onSave, showToast }) {
           onPick={(url) => { setExerciseVideo(pickerFor.si, pickerFor.ei, url); setPickerFor(null); }}
           onRemove={() => { setExerciseVideo(pickerFor.si, pickerFor.ei, null); setPickerFor(null); }}
           onUpload={(file) => uploadNew(pickerFor.si, pickerFor.ei, file)}
+          onDelete={deleteLibraryItem}
         />
       )}
 
