@@ -49,6 +49,34 @@ export async function listClients() {
   return data || [];
 }
 
+/* ============== Client groups / folders (coach-only) ============== */
+
+export async function listClientGroups() {
+  const { data, error } = await supabase.from("client_groups").select("client_id, group_name");
+  if (error) throw error;
+  const map = {};
+  (data || []).forEach((r) => { if (r.group_name) map[r.client_id] = r.group_name; });
+  return map;
+}
+
+export async function setClientGroup(clientId, groupName) {
+  if (!groupName) {
+    const { error } = await supabase.from("client_groups").delete().eq("client_id", clientId);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from("client_groups")
+    .upsert({ client_id: clientId, group_name: groupName }, { onConflict: "client_id" });
+  if (error) throw error;
+}
+
+// Permanently deletes a client's account and all their data (trainer-only, enforced server-side).
+export async function deleteClientAccount(clientId) {
+  const { error } = await supabase.rpc("delete_client_account", { target: clientId });
+  if (error) throw error;
+}
+
 /* ============== Program ============== */
 
 export async function getProgram(clientId) {

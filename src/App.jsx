@@ -189,9 +189,10 @@ export default function App() {
     return (
       <Frame>
         <Header profile={currentUser} onOpenProfileMenu={() => setShowProfileMenu(true)} />
-        <Roster clients={clientList} unreadIds={unreadIds} onSelect={openClient} />
+        <Roster clients={clientList} unreadIds={unreadIds} onSelect={openClient} showToast={showToast} onDeleted={(id) => setClientList((prev) => prev.filter((c) => c.id !== id))} />
         <BottomNav tabs={[{ key: "home", label: "Clients", icon: Home }]} active="home" onChange={() => {}} />
         {showProfileMenu && <ProfileMenuSheet user={currentUser} onClose={() => setShowProfileMenu(false)} onLogout={handleLogout} />}
+        <Toast text={toast} />
       </Frame>
     );
   }
