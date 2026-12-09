@@ -141,7 +141,11 @@ export function uploadExerciseVideo(file, onProgress) {
           },
           onError: (err) => {
             let status = "";
+            let body = "";
             try { status = err && err.originalResponse ? err.originalResponse.getStatus() : ""; } catch (e) {}
+            try { body = err && err.originalResponse ? String(err.originalResponse.getBody()).slice(0, 300) : ""; } catch (e) {}
+            const detail = "status=" + status + " | msg=" + (err && err.message ? err.message : String(err)) + " | body=" + body;
+            try { supabase.from("upload_debug").insert({ msg: detail }).then(() => {}, () => {}); } catch (e) {}
             reject(new Error("Bunny upload failed" + (status ? " (HTTP " + status + ")" : "") + ": " + (err && err.message ? err.message : String(err))));
           },
           onProgress: (sent, total) => { if (onProgress && total) onProgress(Math.round((sent / total) * 100)); },
