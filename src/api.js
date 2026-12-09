@@ -129,6 +129,7 @@ export function uploadExerciseVideo(file, onProgress) {
         const upload = new Upload(file, {
           endpoint: "https://video.bunnycdn.com/tusupload",
           retryDelays: [0, 3000, 5000, 10000, 20000],
+          chunkSize: 5 * 1024 * 1024,
           headers: {
             AuthorizationSignature: auth.signature,
             AuthorizationExpire: String(auth.expiration),
