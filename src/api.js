@@ -77,6 +77,20 @@ export async function deleteClientAccount(clientId) {
   if (error) throw error;
 }
 
+/* ============== Exercise demo videos ============== */
+
+export async function uploadExerciseVideo(file) {
+  const ext = (file.name && file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await supabase.storage.from("exercise-videos").upload(path, file, {
+    contentType: file.type || "video/mp4",
+    upsert: false,
+  });
+  if (error) throw error;
+  const url = supabase.storage.from("exercise-videos").getPublicUrl(path).data.publicUrl;
+  return { path, url };
+}
+
 /* ============== Program ============== */
 
 export async function getProgram(clientId) {

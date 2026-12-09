@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Dumbbell, Clock, ChevronRight, ChevronDown, ArrowLeft, Pencil, Trash2, X, Plus, Check, Save as SaveIcon, Trophy, TrendingUp, HeartPulse } from "lucide-react";
+import { Dumbbell, Clock, ChevronRight, ChevronDown, ArrowLeft, Pencil, Trash2, X, Plus, Check, Save as SaveIcon, Trophy, TrendingUp, HeartPulse, Play, Film, Video } from "lucide-react";
 import { C, todayKey, fmtNice, fmtShort, uid, computeStrengthStats } from "./helpers";
 import { Card, SectionLabel, PrimaryButton, GhostButton, EmptyState } from "./ui";
-import { getProgram, saveProgram, listWorkouts, saveWorkout, getActivityDay, saveActivityDay } from "./api";
+import { getProgram, saveProgram, listWorkouts, saveWorkout, getActivityDay, saveActivityDay, uploadExerciseVideo } from "./api";
 
 export default function Train({ clientId, viewerRole, viewerName, viewingClientName, showToast, onFullscreenChange, logDate }) {
   const [loading, setLoading] = useState(true);
@@ -91,6 +91,7 @@ export default function Train({ clientId, viewerRole, viewerName, viewingClientN
     return (
       <ProgramEditor
         program={program}
+        showToast={showToast}
         onCancel={() => setEditingProgram(false)}
         onSave={async (p) => {
           await persistProgram(p.sessions);
@@ -189,6 +190,7 @@ function LogSession({ session, workouts, clientId, logDate, onBack, onSave, view
       name: ex.name,
       targetSets: ex.sets,
       targetReps: ex.reps,
+      video: ex.video || null,
       sets: Array.from({ length: Number(ex.sets) || 1 }, () => ({ weight: "", reps: "" })),
       note: "",
       done: false,
@@ -228,6 +230,7 @@ function LogSession({ session, workouts, clientId, logDate, onBack, onSave, view
   const [pendingEntry, setPendingEntry] = useState(null);
   const [pendingActivityCardio, setPendingActivityCardio] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [videoUrl, setVideoUrl] = useState(null);
 
   // Autosave the draft whenever anything changes.
   useEffect(() => {
@@ -377,7 +380,14 @@ function LogSession({ session, workouts, clientId, logDate, onBack, onSave, view
           <Card key={row.exerciseId} style={{ borderColor: row.done ? C.pine : C.line, background: row.done ? C.pineTint : C.paper }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
               <div>
-                <div style={{ fontWeight: 700, color: C.ink, fontSize: 14.5 }}>{row.name}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontWeight: 700, color: C.ink, fontSize: 14.5 }}>{row.name}</span>
+                  {row.video && (
+                    <button onClick={() => setVideoUrl(row.video)} style={{ display: "inline-flex", alignItems: "center", gap: 4, background: C.pineTint, border: `1px solid ${C.pine}`, borderRadius: 999, padding: "3px 9px", color: C.pine, fontSize: 11, fontWeight: 700 }}>
+                      <Play size={11} /> Demo
+                    </button>
+                  )}
+                </div>
                 <div style={{ fontSize: 11.5, color: C.graphite }}>
                   Target {row.targetSets} sets × {row.targetReps} reps
                 </div>
@@ -505,6 +515,26 @@ function LogSession({ session, workouts, clientId, logDate, onBack, onSave, view
           }}
         />
       )}
+
+      {videoUrl && <VideoModal url={videoUrl} onClose={() => setVideoUrl(null)} />}
+    </div>
+  );
+}
+
+function VideoModal({ url, onClose }) {
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <button onClick={onClose} style={{ position: "absolute", top: "calc(14px + env(safe-area-inset-top))", right: 16, background: "rgba(255,255,255,0.15)", border: "none", borderRadius: 999, padding: 8 }}>
+        <X size={20} color="#fff" />
+      </button>
+      <video
+        src={url}
+        controls
+        autoPlay
+        playsInline
+        onClick={(e) => e.stopPropagation()}
+        style={{ width: "100%", maxWidth: 440, maxHeight: "80vh", borderRadius: 12, background: "#000" }}
+      />
     </div>
   );
 }
@@ -618,8 +648,47 @@ function WorkoutHistory({ workouts, onBack }) {
   );
 }
 
-function ProgramEditor({ program, onCancel, onSave }) {
+function ProgramEditor({ program, onCancel, onSave, showToast }) {
   const [sessions, setSessions] = useState(JSON.parse(JSON.stringify(program.sessions)));
+  const [uploadingKey, setUploadingKey] = useState(null);
+
+  async function handleVideo(si, ei, e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const key = si + "-" + ei;
+    setUploadingKey(key);
+    try {
+      const { url, path } = await uploadExerciseVideo(file);
+      setSessions((prev) => {
+        const next = [...prev];
+        const s = { ...next[si] };
+        const exs = [...s.exercises];
+        exs[ei] = { ...exs[ei], video: url, videoPath: path };
+        s.exercises = exs;
+        next[si] = s;
+        return next;
+      });
+      showToast && showToast("Video added");
+    } catch (err) {
+      console.error(err);
+      showToast && showToast("Couldn't upload video");
+    } finally {
+      setUploadingKey(null);
+    }
+  }
+  function removeVideo(si, ei) {
+    setSessions((prev) => {
+      const next = [...prev];
+      const s = { ...next[si] };
+      const exs = [...s.exercises];
+      const { video, videoPath, ...rest } = exs[ei];
+      exs[ei] = rest;
+      s.exercises = exs;
+      next[si] = s;
+      return next;
+    });
+  }
 
   function updateExercise(si, ei, field, value) {
     setSessions((prev) => {
@@ -733,6 +802,16 @@ function ProgramEditor({ program, onCancel, onSave }) {
                   onChange={(e) => updateExercise(si, ei, "reps", e.target.value)}
                   style={{ flex: "2 1 0%", minWidth: 0, padding: "6px 7px", borderRadius: 7, border: `1px solid ${C.line}`, fontSize: 12.5 }}
                 />
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "#fff", border: `1px solid ${ex.video ? C.pine : C.line}`, borderRadius: 7, padding: "6px 10px", fontSize: 12, fontWeight: 600, color: ex.video ? C.pine : C.graphite, cursor: "pointer" }}>
+                  <Film size={13} color={ex.video ? C.pine : C.graphite} />
+                  {uploadingKey === si + "-" + ei ? "Uploading…" : ex.video ? "Change demo video" : "Add demo video"}
+                  <input type="file" accept="video/*" onChange={(e) => handleVideo(si, ei, e)} style={{ display: "none" }} />
+                </label>
+                {ex.video && (
+                  <button onClick={() => removeVideo(si, ei)} style={{ background: "none", border: "none", color: C.danger, fontSize: 12, fontWeight: 600 }}>Remove</button>
+                )}
               </div>
             </div>
           ))}
