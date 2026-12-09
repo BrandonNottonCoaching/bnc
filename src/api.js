@@ -91,6 +91,26 @@ async function prepareBunnyUpload(title) {
   return data;
 }
 
+// Shared library of reusable demo videos (coach-only).
+export async function listExerciseVideos() {
+  const { data, error } = await supabase.from("exercise_video_library").select("id, name, video_url").order("name");
+  if (error) throw error;
+  return data || [];
+}
+export async function addExerciseVideoToLibrary(name, videoUrl) {
+  const { data, error } = await supabase
+    .from("exercise_video_library")
+    .insert({ name: name || "Exercise demo", video_url: videoUrl })
+    .select("id, name, video_url")
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+export async function deleteExerciseVideoFromLibrary(id) {
+  const { error } = await supabase.from("exercise_video_library").delete().eq("id", id);
+  if (error) throw error;
+}
+
 // Upload the file straight to Bunny (direct, resumable), returns the embed URL to store.
 export function uploadExerciseVideo(file, onProgress) {
   return new Promise((resolve, reject) => {

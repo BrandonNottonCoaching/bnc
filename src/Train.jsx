@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Dumbbell, Clock, ChevronRight, ChevronDown, ArrowLeft, Pencil, Trash2, X, Plus, Check, Save as SaveIcon, Trophy, TrendingUp, HeartPulse, Play, Film, Video } from "lucide-react";
+import { Dumbbell, Clock, ChevronRight, ChevronDown, ArrowLeft, Pencil, Trash2, X, Plus, Check, Save as SaveIcon, Trophy, TrendingUp, HeartPulse, Play, Film, Video, Search } from "lucide-react";
 import { C, todayKey, fmtNice, fmtShort, uid, computeStrengthStats } from "./helpers";
-import { Card, SectionLabel, PrimaryButton, GhostButton, EmptyState } from "./ui";
-import { getProgram, saveProgram, listWorkouts, saveWorkout, getActivityDay, saveActivityDay, uploadExerciseVideo } from "./api";
+import { Card, SectionLabel, PrimaryButton, GhostButton, EmptyState, Sheet } from "./ui";
+import { getProgram, saveProgram, listWorkouts, saveWorkout, getActivityDay, saveActivityDay, uploadExerciseVideo, listExerciseVideos, addExerciseVideoToLibrary } from "./api";
 
 export default function Train({ clientId, viewerRole, viewerName, viewingClientName, showToast, onFullscreenChange, logDate }) {
   const [loading, setLoading] = useState(true);
@@ -552,6 +552,71 @@ function VideoModal({ url, onClose }) {
   );
 }
 
+function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClose, onPick, onRemove, onUpload }) {
+  const [q, setQ] = useState("");
+  const query = q.trim().toLowerCase();
+  const name = (exerciseName || "").trim().toLowerCase();
+  const suggested = !query && name
+    ? library.filter((v) => v.name.toLowerCase().includes(name) || name.includes(v.name.toLowerCase()))
+    : [];
+  const suggestedIds = new Set(suggested.map((v) => v.id));
+  const rest = library.filter((v) => (query ? v.name.toLowerCase().includes(query) : !suggestedIds.has(v.id)));
+
+  function Row({ v }) {
+    const isCurrent = v.video_url === currentUrl;
+    return (
+      <button onClick={() => onPick(v.video_url)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: isCurrent ? C.pineTint : C.stone, border: isCurrent ? `1px solid ${C.pine}` : "none", borderRadius: 10, padding: "11px 13px", textAlign: "left", width: "100%" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <Film size={14} color={C.pine} style={{ flexShrink: 0 }} />
+          <span style={{ fontWeight: 600, color: C.ink, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
+        </span>
+        {isCurrent && <Check size={16} color={C.pine} style={{ flexShrink: 0 }} />}
+      </button>
+    );
+  }
+
+  return (
+    <Sheet title="Demo video" onClose={onClose}>
+      {currentUrl && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: C.pineTint, border: `1px solid ${C.pine}`, borderRadius: 10, padding: "10px 12px", marginBottom: 14 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: C.pineDeep }}>Video attached to this exercise</span>
+          <button onClick={onRemove} style={{ background: "none", border: "none", color: C.danger, fontSize: 12.5, fontWeight: 700 }}>Remove</button>
+        </div>
+      )}
+
+      <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: C.pine, color: "#fff", borderRadius: 10, padding: "12px", fontSize: 14, fontWeight: 700, marginBottom: 14, cursor: "pointer" }}>
+        <Plus size={15} />
+        {uploading ? "Uploading…" : "Upload new video"}
+        <input type="file" accept="video/*" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onUpload(f); }} style={{ display: "none" }} />
+      </label>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, background: C.stone, border: `1px solid ${C.line}`, borderRadius: 10, padding: "0 12px" }}>
+        <Search size={15} color={C.graphite} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your videos" style={{ flex: 1, padding: "10px 0", border: "none", background: "transparent", fontSize: 14, color: C.ink, outline: "none" }} />
+        {q && <button onClick={() => setQ("")} style={{ background: "none", border: "none", padding: 4 }}><X size={14} color={C.graphite} /></button>}
+      </div>
+
+      {library.length === 0 && (
+        <EmptyState icon={Film} title="No videos yet" sub="Upload your first demo and it'll be saved here to reuse on any client." />
+      )}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
+        {suggested.length > 0 && (
+          <>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.graphite, textTransform: "uppercase", letterSpacing: "0.05em" }}>Suggested for {exerciseName}</div>
+            {suggested.map((v) => <Row key={v.id} v={v} />)}
+            {rest.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: C.graphite, textTransform: "uppercase", letterSpacing: "0.05em", marginTop: 6 }}>All videos</div>}
+          </>
+        )}
+        {rest.map((v) => <Row key={v.id} v={v} />)}
+        {library.length > 0 && suggested.length === 0 && rest.length === 0 && (
+          <div style={{ fontSize: 13, color: C.graphite, textAlign: "center", padding: 10 }}>No videos match "{q}".</div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
 function SessionSummaryModal({ summary, onClose }) {
   const { overallPct, gains, cardioCount } = summary;
   return (
@@ -663,44 +728,53 @@ function WorkoutHistory({ workouts, onBack }) {
 
 function ProgramEditor({ program, onCancel, onSave, showToast }) {
   const [sessions, setSessions] = useState(JSON.parse(JSON.stringify(program.sessions)));
-  const [uploadingKey, setUploadingKey] = useState(null);
+  const [library, setLibrary] = useState([]);
+  const [pickerFor, setPickerFor] = useState(null); // { si, ei }
+  const [uploading, setUploading] = useState(false);
 
-  async function handleVideo(si, ei, e) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const key = si + "-" + ei;
-    setUploadingKey(key);
-    try {
-      const { url } = await uploadExerciseVideo(file);
-      setSessions((prev) => {
-        const next = [...prev];
-        const s = { ...next[si] };
-        const exs = [...s.exercises];
-        exs[ei] = { ...exs[ei], video: url };
-        s.exercises = exs;
-        next[si] = s;
-        return next;
-      });
-      showToast && showToast("Video added");
-    } catch (err) {
-      console.error(err);
-      showToast && showToast("Couldn't upload video");
-    } finally {
-      setUploadingKey(null);
-    }
+  useEffect(() => {
+    listExerciseVideos().then(setLibrary).catch(console.error);
+  }, []);
+
+  function videoName(url) {
+    const m = library.find((v) => v.video_url === url);
+    return m ? m.name : null;
   }
-  function removeVideo(si, ei) {
+
+  function setExerciseVideo(si, ei, url) {
     setSessions((prev) => {
       const next = [...prev];
       const s = { ...next[si] };
       const exs = [...s.exercises];
-      const { video, videoPath, ...rest } = exs[ei];
-      exs[ei] = rest;
+      if (url) {
+        exs[ei] = { ...exs[ei], video: url };
+      } else {
+        const { video, videoPath, ...rest } = exs[ei];
+        exs[ei] = rest;
+      }
       s.exercises = exs;
       next[si] = s;
       return next;
     });
+  }
+
+  async function uploadNew(si, ei, file) {
+    setUploading(true);
+    try {
+      const { url } = await uploadExerciseVideo(file);
+      const exName = ((sessions[si] && sessions[si].exercises[ei] && sessions[si].exercises[ei].name) || "").trim() || "Exercise demo";
+      let row = null;
+      try { row = await addExerciseVideoToLibrary(exName, url); } catch (e) { console.error(e); }
+      if (row) setLibrary((prev) => [...prev, row].sort((a, b) => a.name.localeCompare(b.name)));
+      setExerciseVideo(si, ei, url);
+      showToast && showToast("Video added");
+      setPickerFor(null);
+    } catch (err) {
+      console.error(err);
+      showToast && showToast("Couldn't upload video");
+    } finally {
+      setUploading(false);
+    }
   }
 
   function updateExercise(si, ei, field, value) {
@@ -816,15 +890,11 @@ function ProgramEditor({ program, onCancel, onSave, showToast }) {
                   style={{ flex: "2 1 0%", minWidth: 0, padding: "6px 7px", borderRadius: 7, border: `1px solid ${C.line}`, fontSize: 12.5 }}
                 />
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "#fff", border: `1px solid ${ex.video ? C.pine : C.line}`, borderRadius: 7, padding: "6px 10px", fontSize: 12, fontWeight: 600, color: ex.video ? C.pine : C.graphite, cursor: "pointer" }}>
+              <div style={{ marginTop: 6 }}>
+                <button onClick={() => setPickerFor({ si, ei })} style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "#fff", border: `1px solid ${ex.video ? C.pine : C.line}`, borderRadius: 7, padding: "6px 10px", fontSize: 12, fontWeight: 600, color: ex.video ? C.pine : C.graphite }}>
                   <Film size={13} color={ex.video ? C.pine : C.graphite} />
-                  {uploadingKey === si + "-" + ei ? "Uploading…" : ex.video ? "Change demo video" : "Add demo video"}
-                  <input type="file" accept="video/*" onChange={(e) => handleVideo(si, ei, e)} style={{ display: "none" }} />
-                </label>
-                {ex.video && (
-                  <button onClick={() => removeVideo(si, ei)} style={{ background: "none", border: "none", color: C.danger, fontSize: 12, fontWeight: 600 }}>Remove</button>
-                )}
+                  {ex.video ? (videoName(ex.video) ? `Video: ${videoName(ex.video)}` : "Video attached") : "Add demo video"}
+                </button>
               </div>
             </div>
           ))}
@@ -878,6 +948,19 @@ function ProgramEditor({ program, onCancel, onSave, showToast }) {
       <GhostButton onClick={addSession} icon={Plus} style={{ width: "100%", marginBottom: 18 }}>
         Add session
       </GhostButton>
+
+      {pickerFor && (
+        <VideoPickerSheet
+          exerciseName={(sessions[pickerFor.si] && sessions[pickerFor.si].exercises[pickerFor.ei] && sessions[pickerFor.si].exercises[pickerFor.ei].name) || ""}
+          currentUrl={(sessions[pickerFor.si] && sessions[pickerFor.si].exercises[pickerFor.ei] && sessions[pickerFor.si].exercises[pickerFor.ei].video) || null}
+          library={library}
+          uploading={uploading}
+          onClose={() => setPickerFor(null)}
+          onPick={(url) => { setExerciseVideo(pickerFor.si, pickerFor.ei, url); setPickerFor(null); }}
+          onRemove={() => { setExerciseVideo(pickerFor.si, pickerFor.ei, null); setPickerFor(null); }}
+          onUpload={(file) => uploadNew(pickerFor.si, pickerFor.ei, file)}
+        />
+      )}
 
       <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, padding: "14px 18px calc(14px + env(safe-area-inset-bottom))", background: "#fff", borderTop: `1px solid ${C.line}`, maxWidth: 480, margin: "0 auto", zIndex: 50 }}>
         <PrimaryButton icon={SaveIcon} onClick={() => onSave({ sessions })}>
