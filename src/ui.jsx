@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { X } from "lucide-react";
 import { C } from "./helpers";
 
@@ -151,6 +151,26 @@ export function TextField({ label, right, ...props }) {
 }
 
 export function Sheet({ title, onClose, children }) {
+  // Lock the page behind the sheet so swiping scrolls the sheet, not the workout screen.
+  useEffect(() => {
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const prev = { position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right, width: body.style.width };
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    return () => {
+      body.style.position = prev.position;
+      body.style.top = prev.top;
+      body.style.left = prev.left;
+      body.style.right = prev.right;
+      body.style.width = prev.width;
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
+
   return (
     <div
       style={{ position: "fixed", inset: 0, background: "rgba(21,20,15,0.5)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
@@ -158,9 +178,9 @@ export function Sheet({ title, onClose, children }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{ background: C.paper, width: "100%", maxWidth: 480, maxHeight: "88vh", overflowY: "auto", borderRadius: "20px 20px 0 0", padding: "18px 18px 28px" }}
+        style={{ background: C.paper, width: "100%", maxWidth: 480, maxHeight: "88vh", overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", borderRadius: "20px 20px 0 0", padding: "0 18px 28px" }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <div style={{ position: "sticky", top: 0, background: C.paper, display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 0 12px", marginBottom: 4, zIndex: 1 }}>
           <h3 style={{ fontFamily: "Playfair Display, serif", fontSize: 20, color: C.ink, fontWeight: 600, margin: 0 }}>{title}</h3>
           <button onClick={onClose} style={{ background: C.stone, borderRadius: 999, padding: 6, border: "none" }}>
             <X size={18} color={C.graphite} />
