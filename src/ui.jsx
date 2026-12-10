@@ -178,7 +178,8 @@ export function Sheet({ title, onClose, children }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{ background: C.paper, width: "100%", maxWidth: 480, maxHeight: "88vh", overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", borderRadius: "20px 20px 0 0", padding: "0 18px 28px" }}
+        className="bnc-sheet-panel"
+        style={{ background: C.paper, width: "100%", maxWidth: 480, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", borderRadius: "20px 20px 0 0", padding: "0 18px 28px" }}
       >
         <div style={{ position: "sticky", top: 0, background: C.paper, display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 0 12px", marginBottom: 4, zIndex: 1 }}>
           <h3 style={{ fontFamily: "Playfair Display, serif", fontSize: 20, color: C.ink, fontWeight: 600, margin: 0 }}>{title}</h3>

@@ -580,8 +580,8 @@ function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClos
       <div style={{ display: "flex", alignItems: "center", background: isCurrent ? C.pineTint : C.stone, border: isCurrent ? `1px solid ${C.pine}` : "none", borderRadius: 10, overflow: "hidden" }}>
         <button onClick={() => onPick(v.video_url)} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", padding: "11px 13px", textAlign: "left", minWidth: 0 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <Film size={14} color={C.pine} style={{ flexShrink: 0 }} />
-            <span style={{ fontWeight: 600, color: C.ink, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
+            <Film size={16} color={C.pine} style={{ flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, color: C.ink, fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
           </span>
           {isCurrent && <Check size={16} color={C.pine} style={{ flexShrink: 0 }} />}
         </button>

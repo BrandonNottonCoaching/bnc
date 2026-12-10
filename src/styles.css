@@ -29,3 +29,10 @@ button {
   width: 0px;
   height: 0px;
 }
+
+/* Bottom-sheet panel: cap to the visible viewport so its own content scrolls.
+   dvh accounts for Safari's toolbar; vh is the fallback for older browsers. */
+.bnc-sheet-panel {
+  max-height: 88vh;
+  max-height: 88dvh;
+}
