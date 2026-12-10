@@ -578,10 +578,10 @@ function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClos
     const confirming = confirmId === v.id;
     return (
       <div style={{ display: "flex", alignItems: "center", background: isCurrent ? C.pineTint : C.stone, border: isCurrent ? `1px solid ${C.pine}` : "none", borderRadius: 10, overflow: "hidden" }}>
-        <button onClick={() => onPick(v.video_url)} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", padding: "11px 13px", textAlign: "left", minWidth: 0 }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <Film size={16} color={C.pine} style={{ flexShrink: 0 }} />
-            <span style={{ fontWeight: 600, color: C.ink, fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
+        <button onClick={() => onPick(v.video_url)} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", padding: "15px 14px", textAlign: "left", minWidth: 0 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <Film size={17} color={C.pine} style={{ flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, color: C.ink, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
           </span>
           {isCurrent && <Check size={16} color={C.pine} style={{ flexShrink: 0 }} />}
         </button>
@@ -624,7 +624,7 @@ function VideoPickerSheet({ exerciseName, currentUrl, library, uploading, onClos
         <EmptyState icon={Film} title="No videos yet" sub="Upload your first demo and it'll be saved here to reuse on any client." />
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {suggested.length > 0 && (
           <>
             <div style={{ fontSize: 11, fontWeight: 700, color: C.graphite, textTransform: "uppercase", letterSpacing: "0.05em" }}>Suggested for {exerciseName}</div>
