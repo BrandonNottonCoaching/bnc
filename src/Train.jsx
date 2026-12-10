@@ -222,7 +222,17 @@ function LogSession({ session, workouts, clientId, logDate, onBack, onSave, view
     }
   });
 
-  const [rows, setRows] = useState(() => initialDraft?.rows || freshRows());
+  // A resumed draft keeps the user's logged sets/notes, but demo video and targets
+  // should always reflect the CURRENT program (so a video attached mid-session shows up).
+  function mergeProgramMeta(draftRows) {
+    return draftRows.map((r) => {
+      const ex = session.exercises.find((e) => e.id === r.exerciseId);
+      if (!ex) return r;
+      return { ...r, name: ex.name, targetSets: ex.sets, targetReps: ex.reps, video: ex.video || null };
+    });
+  }
+
+  const [rows, setRows] = useState(() => initialDraft?.rows ? mergeProgramMeta(initialDraft.rows) : freshRows());
   // Planned cardio from the program, with a done tick and editable actual minutes.
   const [cardioRows, setCardioRows] = useState(() => initialDraft?.cardioRows || freshCardio());
   const [notes, setNotes] = useState(() => initialDraft?.notes || "");
